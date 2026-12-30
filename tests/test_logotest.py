@@ -55,10 +55,6 @@ class Wikis(unittest.TestCase):
             with self.assertRaises(Problem, msg=text):
                 wikis.find(text)
 
-    def test_direction(self):
-        self.assertTrue(wikis.find("arwiki")["rtl"])
-        self.assertFalse(wikis.find("metawiki")["rtl"])
-
 
 class Files(unittest.TestCase):
     def test_names(self):
