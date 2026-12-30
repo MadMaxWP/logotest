@@ -153,6 +153,27 @@ class Pages(unittest.TestCase):
             self.assertEqual(self.web.get(path + "?wiki=hiwiki&skin=vector&logo=mine:9x9:a.png").status_code, 400)
 
 
+class Safety(unittest.TestCase):
+    def test_wrong_names_do_not_pile_up(self):
+        cache = Cache(60, 5)
+        for name in range(50):
+            with self.assertRaises(Problem):
+                cache.get(name, mock.Mock(side_effect=Problem("no")))
+        self.assertEqual(len(cache.locks), 0)
+
+    def test_page_only_runs_its_own_scripts(self):
+        answer = app.app.test_client().get("/")
+        rules = answer.headers["Content-Security-Policy"]
+        nonce = rules.split("'nonce-")[1].split("'")[0]
+        self.assertNotIn("unsafe-inline", rules.split("style-src")[0])
+        self.assertEqual(answer.get_data(as_text=True).count(f'nonce="{nonce}"'), 2)
+
+    def test_other_addresses(self):
+        for text in ("https://example.com/File:A.svg", "//example.com/A.svg", "A" * 300 + ".svg"):
+            with self.assertRaises(Problem, msg=text):
+                files.tidy(text)
+
+
 class Kept(unittest.TestCase):
     def test_old_answer_when_the_wiki_is_away(self):
         cache = Cache(0, 5)
