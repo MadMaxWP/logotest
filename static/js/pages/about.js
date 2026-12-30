@@ -11,7 +11,7 @@ export const AboutPage = {
   </ul>
   <p>Only SVG files. Files from your computer stay in your browser, so links to those previews don't work for others.</p>
   <h2>Previews</h2>
-  <p>This is the main page of the project without scripts, so some things can look a bit different. Only skins that use your files are shown. A new version on Commons can take 5 minutes to show up here.</p>
+  <p>This is the top of the main page of the project, without scripts. Open full page shows all of it. Only skins that use your files are shown. A new version on Commons can take 5 minutes to show up here.</p>
   <h2>Changing a logo</h2>
   <p>Discuss it on the project first, then <a href="https://meta.wikimedia.org/wiki/Requesting_wiki_configuration_changes">request the change</a>. Temporary logos are fine for milestones like 100,000 articles, but <a href="https://meta.wikimedia.org/wiki/Logo#Temporary_logo_variants">discouraged for holidays</a>.</p>
 </section>`
