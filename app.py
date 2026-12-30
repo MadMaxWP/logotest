@@ -2,6 +2,7 @@ import gzip
 import hashlib
 import os
 import re
+import secrets
 from pathlib import Path
 
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_from_directory
@@ -21,10 +22,18 @@ assets = {
     "tokens": f"{cdn}/codex-design-tokens/2.7.0/theme-wikimedia-ui.css",
     "dark": f"{cdn}/codex-design-tokens/2.7.0/theme-wikimedia-ui-mode-dark.css",
 }
+wikimedia = " ".join(f"https://{name}.org https://*.{name}.org" for name in files.projects)
 # no scripts in previews
 preview_rules = "; ".join((
-    "sandbox", "default-src 'none'", "style-src https: 'unsafe-inline'", "img-src https: data:", "font-src https: data:",
+    "sandbox", "default-src 'none'", f"style-src {wikimedia} 'unsafe-inline'", f"img-src {wikimedia} data:", f"font-src {wikimedia} data:",
     "form-action 'none'", "frame-ancestors 'self'",
+))
+cdn_host = "/".join(cdn.split("/")[:3])
+# vue needs unsafe-eval for templates. wikimedia styles and base are for previews with files from the computer
+page_rules = "; ".join((
+    "default-src 'none'", f"script-src 'self' {cdn_host} 'unsafe-eval' 'nonce-{{nonce}}'", f"style-src 'self' {cdn_host} {wikimedia} 'unsafe-inline'",
+    f"img-src 'self' {wikimedia} data:", f"font-src {wikimedia} data:", "connect-src 'self' https://commons.wikimedia.org", "frame-src 'self'",
+    f"base-uri {wikimedia}", "form-action 'self'", "frame-ancestors 'none'",
 ))
 
 app = Flask(__name__, static_folder=None)
@@ -65,7 +74,9 @@ def static_file(name):
 @app.get("/compare")
 @app.get("/about")
 def page():
-    return render_template("index.html", assets=assets, static=f"/static/{version}", commit=commit), 200, {"Cache-Control": "no-cache"}
+    nonce = secrets.token_urlsafe(16)
+    return render_template("index.html", assets=assets, static=f"/static/{version}", commit=commit, nonce=nonce), 200, {
+        "Cache-Control": "no-cache", "Content-Security-Policy": page_rules.format(nonce=nonce)}
 
 
 # old logo-test links
@@ -126,6 +137,13 @@ def robots():
 @app.get("/healthz")
 def healthz():
     return "ok", 200, {"Content-Type": "text/plain", "Cache-Control": "no-store"}
+
+
+@app.after_request
+def safe(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 
 @app.errorhandler(Exception)
