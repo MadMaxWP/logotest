@@ -11,7 +11,11 @@ skins = {
     "timeless": {"title": "Timeless", "uses": ("icon", "wordmark")},
     "minerva": {"title": "Minerva (mobile)", "uses": ("wordmark",), "dark": True, "mobile": True},
 }
-kept = Cache(600, 60)
+tops, pages = Cache(3600, 300), Cache(3600, 30)
+scripts = "script, base, meta[http-equiv]"
+# small previews only show the top, the rest makes them slow
+rest = ("#mw-content-text, #siteNotice, #centralNotice, #catlinks, .interlanguage-link, "
+         "footer, #footer, .mw-footer, .post-content")
 
 
 def shown(files):
@@ -19,9 +23,19 @@ def shown(files):
             for key, skin in skins.items() if not files or any(part in files for part in skin["uses"])]
 
 
-def main_page(domain, skin):
+def trim(text, full=False):
+    soup = BeautifulSoup(text, "lxml")
+    for old in soup.select(scripts if full else f"{scripts}, {rest}"):
+        old.decompose()
+    for old in soup.select("noscript"):
+        if old.select_one('img[src*="CentralAutoLogin"]'):
+            old.decompose()
+    return str(soup)
+
+
+def main_page(domain, skin, full=False):
     mobile = {"useformat": "mobile"} if skins[skin].get("mobile") else {}
-    return kept.get((domain, skin), lambda: fetch(f"https://{domain}/w/index.php", useskin=skin, **mobile).text)
+    return (pages if full else tops).get((domain, skin), lambda: trim(fetch(f"https://{domain}/w/index.php", useskin=skin, **mobile).text, full))
 
 
 def picture(soup, file, name=""):
@@ -70,13 +84,8 @@ def put_in(soup, skin, files):
         fill(soup, ".branding-box a > span" if soup.select_one(".branding-box a > span") else ".branding-box a", picture(soup, wordmark))
 
 
-def preview(domain, skin, files, dark=False):
-    soup = BeautifulSoup(main_page(domain, skin), "lxml")
-    for old in soup.select("script, base, meta[http-equiv]"):
-        old.decompose()
-    for old in soup.select("noscript"):
-        if old.select_one('img[src*="CentralAutoLogin"]'):
-            old.decompose()
+def preview(domain, skin, files, dark=False, full=False):
+    soup = BeautifulSoup(main_page(domain, skin, full), "lxml")
     # so links do nothing in the frame
     soup.head.insert(0, soup.new_tag("base", href=f"https://{domain}/", target="_blank"))
     if dark and skins[skin].get("dark"):
