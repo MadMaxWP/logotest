@@ -13,10 +13,12 @@ def tidy(text):
     text = text.strip()
     if "//" in text:
         address = urlsplit(text)
+        if address.hostname not in ("commons.wikimedia.org", "commons.m.wikimedia.org"):
+            raise Problem("Only files from Commons work here.")
         text = parse_qs(address.query).get("title", [""])[0] or unquote(address.path).removeprefix("/wiki/")
     name = re.sub(r"^\s*(file|image)\s*:", "", text.replace("_", " "), flags=re.I).strip()
-    if not name or re.search(r"[\[\]{}|#<>\n]", name):
-        raise Problem(f"{text or 'This'} is not a file name.")
+    if not name or len(name) > 240 or re.search(r"[\[\]{}|#<>\n]", name):
+        raise Problem(f"{text[:100] or 'This'} is not a file name.")
     return "File:" + name
 
 
@@ -26,6 +28,8 @@ def look_up(title):
     info = (pages[0].get("imageinfo") or [None])[0]
     if not info:
         raise Problem(f"{title} does not exist on Commons.")
+    if not info["width"] or not info["height"]:
+        raise Problem(f"{title} has no size.")
     return {"title": pages[0]["title"], "url": info["url"], "thumb": info.get("thumburl") or info["url"],
             "width": info["width"], "height": info["height"], "svg": info["mime"] == "image/svg+xml"}
 
