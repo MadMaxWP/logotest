@@ -30,5 +30,5 @@ def find(text):
     wikis = every()
     found = wikis.get(domain) or next((wiki for wiki in wikis.values() if wiki["id"] == text), None)
     if not found:
-        raise Problem(f"There is no open Wikimedia project called {text}." if text else "Choose a project first.")
+        raise Problem(f"There is no open Wikimedia project called {text[:100]}." if text else "Choose a project first.")
     return found
