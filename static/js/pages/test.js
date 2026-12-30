@@ -1,7 +1,7 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { get } from '../api.js';
 import { CdxButton, CdxMessage, CdxSelect, CdxToggleButtonGroup, CdxToggleSwitch } from '../codex.js';
-import { FileField, Loading, Preview, WikiField } from '../components.js';
+import { FileField, Loading, openOwn, Preview, WikiField } from '../components.js';
 import { isMine, nameOf, own } from '../own.js';
 import { requestText } from '../request.js';
 import { go, replace, route, withQuery } from '../router.js';
@@ -63,14 +63,13 @@ export const TestPage = {
     const visible = computed(() => result.value.skins.filter(item => skin.value === 'all' || item.key === skin.value));
     const chooseSkin = value => { skin.value = value; replace(withQuery('/', { ...shown.value, skin: value === 'all' ? '' : value })); };
     const address = (item, values = shown.value) => withQuery('/preview', { skin: item.key, ...values, dark: dark.value && item.dark ? '1' : '' });
+    const full = item => (view.value === 'current' ? current(item) : address(item)) + '&full=1';
     const current = item => address(item, { wiki: shown.value.wiki });
     const request = computed(() => requestText(result.value, withQuery(location.origin + '/', shown.value)));
     async function copy() {
       try { await navigator.clipboard.writeText(request.value); copied.value = 'Copied.'; } catch (e) { copied.value = 'The browser did not allow copying.'; }
     }
-    // on rtl wikis the logo is on the right
-    const toLogo = event => { const box = event.target.closest('.frame'); if (box && result.value && result.value.wiki.rtl) box.scrollLeft = box.scrollWidth; };
-    return { address, busy, changed, chooseSkin, copied, copy, current, currentSeen, dark, error, fields, form, fromHere, request, result, results, show, skin, skinItems, toLogo, view, views, visible };
+    return { address, busy, changed, chooseSkin, copied, copy, current, currentSeen, dark, error, fields, form, fromHere, full, openOwn, request, result, results, show, skin, skinItems, view, views, visible };
   },
   template: `
 <form @submit.prevent="show">
@@ -84,16 +83,16 @@ export const TestPage = {
   <template v-else>
     <cdx-message v-for="problem in result.problems" :key="problem" type="warning">{{ problem }}</cdx-message>
     <div class="bar">
-      <span>{{ result.wiki.name }}</span>
+      <span>{{ result.wiki.domain }}</span>
       <cdx-select v-if="result.skins.length > 1" :selected="skin" :menu-items="skinItems" aria-label="Skin" @update:selected="chooseSkin"/>
       <cdx-toggle-button-group v-if="changed" v-model="view" :buttons="views"/>
       <cdx-toggle-switch v-if="visible.some(item => item.dark)" v-model="dark">Dark mode</cdx-toggle-switch>
     </div>
     <template v-for="item in visible" :key="item.key">
-      <h2>{{ item.title }} <a v-if="view === 'current' || !fromHere" class="small" :href="view === 'current' ? current(item) : address(item)" target="_blank">Open</a></h2>
-      <div class="frame" :class="{ mobile: item.mobile }">
-        <preview v-show="view === 'new'" :key="address(item)" :address="address(item)" :title="item.title" @load="toLogo"/>
-        <preview v-if="currentSeen" v-show="view === 'current'" :key="'current' + current(item)" :address="current(item)" :title="item.title + ', current'" @load="toLogo"/>
+      <h2>{{ item.title }} <a class="small" :href="full(item)" target="_blank" @click="openOwn($event, full(item))">Open full page</a></h2>
+      <div class="frame" :class="{ mobile: item.mobile, rtl: result.wiki.rtl }">
+        <preview v-show="view === 'new'" :key="address(item)" :address="address(item)" :title="item.title"/>
+        <preview v-if="currentSeen" v-show="view === 'current'" :key="'current' + current(item)" :address="current(item)" :title="item.title + ', current'"/>
       </div>
     </template>
     <template v-if="changed">
