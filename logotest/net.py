@@ -39,6 +39,9 @@ class Cache:
                 # use the old one
                 if found:
                     return found[1]
+                # or wrong names would pile up
+                with self.lock:
+                    self.locks.pop(key, None)
                 raise
             with self.lock:
                 self.kept.pop(key, None)
