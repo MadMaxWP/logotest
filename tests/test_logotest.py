@@ -36,7 +36,7 @@ def file(name, width=200, height=100, svg=True):
             "width": width, "height": height, "svg": svg}
 
 
-def fake_page(domain, skin):
+def fake_page(domain, skin, full=False):
     return f'<!doctype html><html class="a skin-theme-clientpref-day"><head><script>1</script></head><body>{pages[skin]}</body></html>'
 
 
@@ -95,7 +95,7 @@ class Files(unittest.TestCase):
 
 class Skins(unittest.TestCase):
     def show(self, skin, dark=False, **parts):
-        with mock.patch.object(skins, "main_page", fake_page):
+        with mock.patch.object(skins, "main_page", lambda *page: skins.trim(fake_page(*page))):
             return BeautifulSoup(skins.preview("hi.wikipedia.org", skin, parts, dark), "lxml")
 
     def test_only_skins_that_change(self):
@@ -114,6 +114,16 @@ class Skins(unittest.TestCase):
             self.assertIn("thumb/l.png", self.show(skin, logo=file("l")).style.string)
         self.assertEqual(len(self.show("timeless", icon=file("i"), wordmark=file("w")).select("a.timeless-logo img, #p-banner img")), 2)
         self.assertEqual(self.show("minerva", wordmark=file("w")).select_one(".branding-box a").get_text(), "")
+
+    def test_trim(self):
+        page = skins.trim('<html><body><a class="mw-logo"></a><div id="mw-content-text">long</div><footer>x</footer></body></html>')
+        self.assertIn("mw-logo", page)
+        self.assertNotIn("long", page)
+
+    def test_full_page(self):
+        page = skins.trim('<html><body><script>1</script><div id="mw-content-text">long</div></body></html>', full=True)
+        self.assertIn("long", page)
+        self.assertNotIn("script", page)
 
     def test_dark(self):
         self.assertIn("skin-theme-clientpref-night", self.show("minerva", dark=True).html["class"])
