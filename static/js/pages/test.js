@@ -3,7 +3,7 @@ import { get } from '../api.js';
 import { CdxButton, CdxMessage, CdxSelect, CdxToggleButtonGroup, CdxToggleSwitch } from '../codex.js';
 import { FileField, Loading, openOwn, Preview, WikiField } from '../components.js';
 import { isMine, nameOf, own } from '../own.js';
-import { requestText } from '../request.js';
+import { formLink, requestText } from '../request.js';
 import { go, replace, route, withQuery } from '../router.js';
 
 const fields = [
@@ -92,7 +92,7 @@ export const TestPage = {
     async function copy() {
       try { await navigator.clipboard.writeText(request.value); copied.value = 'Copied.'; } catch (e) { copied.value = 'The browser did not allow copying.'; }
     }
-    return { address, busy, changed, chooseSkin, copied, copy, current, currentSeen, dark, error, fields, fit, form, formBox, fromHere, full, openOwn, request, result, results, show, showExample, skin, skinItems, view, views, visible };
+    return { address, busy, changed, chooseSkin, copied, copy, current, currentSeen, dark, error, fields, fit, form, formBox, formLink, fromHere, full, openOwn, request, result, results, show, showExample, skin, skinItems, view, views, visible };
   },
   template: `
 <form ref="formBox" @submit.prevent="show">
@@ -122,9 +122,9 @@ export const TestPage = {
       <h2>Request</h2>
       <p v-if="fromHere">Upload the files to Commons first to get the text for the task.</p>
       <template v-else>
-        <p>For the Phabricator task. Add the link to the discussion. If the logo is temporary, say so and leave out the config lines.</p>
+        <p>Fill in the empty lines in the Phabricator form. Temporary logos can stay for 31 days at most.</p>
         <pre class="message">{{ request }}</pre>
-        <div class="bar left"><cdx-button @click="copy">Copy</cdx-button><span role="status">{{ copied }}</span></div>
+        <div class="bar left"><a class="cdx-button cdx-button--fake-button cdx-button--fake-button--enabled" :href="formLink(result, request)" target="_blank">Open Phabricator form</a><cdx-button @click="copy">Copy</cdx-button><span role="status">{{ copied }}</span></div>
       </template>
     </template>
   </template>
