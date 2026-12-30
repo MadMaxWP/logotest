@@ -1,3 +1,4 @@
+import gzip
 import hashlib
 import os
 import re
@@ -108,8 +109,13 @@ def preview():
     if skin not in skins.skins:
         abort(404)
     wiki, found = asked()
-    return skins.preview(wiki["domain"], skin, found, "dark" in request.args), 200, {
-        "Content-Security-Policy": preview_rules, "Cache-Control": "private, max-age=300", "X-Robots-Tag": "noindex"}
+    response = app.make_response(skins.preview(wiki["domain"], skin, found, "dark" in request.args, "full" in request.args))
+    response.headers.update({"Content-Security-Policy": preview_rules, "Cache-Control": "private, max-age=300", "X-Robots-Tag": "noindex"})
+    response.vary.add("Accept-Encoding")
+    if "gzip" in request.accept_encodings:
+        response.data = gzip.compress(response.data, 6)
+        response.headers["Content-Encoding"] = "gzip"
+    return response
 
 
 @app.get("/robots.txt")
