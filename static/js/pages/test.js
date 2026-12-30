@@ -12,6 +12,13 @@ const fields = [
   { name: 'tagline', label: 'Tagline', help: 'The line under the name. For Vector 2022.' },
   { name: 'logo', label: 'Logo', help: 'Symbol and name in one image. For Vector legacy and MonoBook.' }
 ];
+const example = {
+  wiki: 'test.wikipedia.org',
+  icon: 'File:Wikipedia-logo-v2-25-alt.svg',
+  wordmark: 'File:WP25 Vector 2022 LOGO.svg',
+  tagline: 'File:WP25 Vector 2022 LINE.svg',
+  logo: 'File:Wikipedia-logo-v2-en-25-alt.svg'
+};
 // narrower than this and the logo moves or goes away, so the page is shrunk instead
 const narrowest = { 'vector-2022': 660, vector: 700, monobook: 860, timeless: 1110 };
 const views = [{ value: 'new', label: 'New' }, { value: 'current', label: 'Current' }];
@@ -63,6 +70,10 @@ export const TestPage = {
       if (results.value) results.value.scrollIntoView({ block: 'start' });
     }
 
+    function showExample() {
+      Object.assign(form, example);
+      show();
+    }
     function fit(item) {
       const box = width.value - 2, page = narrowest[item.key] || 0;
       if (box >= page) return { frame: {}, page: {} };
@@ -81,14 +92,14 @@ export const TestPage = {
     async function copy() {
       try { await navigator.clipboard.writeText(request.value); copied.value = 'Copied.'; } catch (e) { copied.value = 'The browser did not allow copying.'; }
     }
-    return { address, busy, changed, chooseSkin, copied, copy, current, currentSeen, dark, error, fields, fit, form, formBox, fromHere, full, openOwn, request, result, results, show, skin, skinItems, view, views, visible };
+    return { address, busy, changed, chooseSkin, copied, copy, current, currentSeen, dark, error, fields, fit, form, formBox, fromHere, full, openOwn, request, result, results, show, showExample, skin, skinItems, view, views, visible };
   },
   template: `
 <form ref="formBox" @submit.prevent="show">
   <div class="half"><wiki-field v-model="form.wiki"/></div>
   <p class="small">SVG files from Commons or from your computer. One is enough. Files from your computer stay in your browser.</p>
   <div class="pair"><file-field v-for="field in fields" :key="field.name" v-model="form[field.name]" :part="field.name" :label="field.label" :help="field.help"/></div>
-  <cdx-button type="submit" action="progressive" weight="primary" :disabled="busy">Show</cdx-button>
+  <div class="bar"><cdx-button type="submit" action="progressive" weight="primary" :disabled="busy">Show</cdx-button><cdx-button type="button" weight="quiet" :disabled="busy" @click="showExample">Try an example</cdx-button></div>
 </form>
 <section v-if="busy || error || result" ref="results" class="results">
   <loading v-if="!result" :error="error" text="Loading…"/>
