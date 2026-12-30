@@ -1,4 +1,4 @@
-import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { get } from '../api.js';
 import { CdxButton, CdxMessage, CdxSelect, CdxToggleButtonGroup, CdxToggleSwitch } from '../codex.js';
 import { FileField, Loading, openOwn, Preview, WikiField } from '../components.js';
@@ -12,6 +12,8 @@ const fields = [
   { name: 'tagline', label: 'Tagline', help: 'The line under the name. For Vector 2022.' },
   { name: 'logo', label: 'Logo', help: 'Symbol and name in one image. For Vector legacy and MonoBook.' }
 ];
+// narrower than this and the logo moves or goes away, so the page is shrunk instead
+const narrowest = { 'vector-2022': 660, vector: 700, monobook: 860, timeless: 1110 };
 const views = [{ value: 'new', label: 'New' }, { value: 'current', label: 'Current' }];
 
 export const TestPage = {
@@ -21,6 +23,10 @@ export const TestPage = {
     const form = reactive({ wiki: '', icon: '', wordmark: '', tagline: '', logo: '' });
     const result = ref(null), shown = ref({}), error = ref(''), busy = ref(false), results = ref(null);
     const skin = ref('all'), view = ref('new'), dark = ref(false), currentSeen = ref(false), copied = ref('');
+    const formBox = ref(null), width = ref(0);
+    const watcher = new ResizeObserver(([entry]) => { width.value = entry.contentRect.width; });
+    onMounted(() => watcher.observe(formBox.value));
+    onUnmounted(() => watcher.disconnect());
     let asked = 0;
 
     async function load() {
@@ -57,6 +63,12 @@ export const TestPage = {
       if (results.value) results.value.scrollIntoView({ block: 'start' });
     }
 
+    function fit(item) {
+      const box = width.value - 2, page = narrowest[item.key] || 0;
+      if (box >= page) return { frame: {}, page: {} };
+      const scale = box / page, height = Math.max(160, 280 * scale);
+      return { frame: { height: height + 2 + 'px' }, page: { width: page + 'px', height: height / scale + 'px', transform: 'scale(' + scale + ')' } };
+    }
     const changed = computed(() => !!result.value && Object.keys(result.value.files).length > 0);
     const fromHere = computed(() => Object.values(shown.value).some(isMine));
     const skinItems = computed(() => [{ value: 'all', label: 'All skins' }, ...result.value.skins.map(item => ({ value: item.key, label: item.title }))]);
@@ -69,10 +81,10 @@ export const TestPage = {
     async function copy() {
       try { await navigator.clipboard.writeText(request.value); copied.value = 'Copied.'; } catch (e) { copied.value = 'The browser did not allow copying.'; }
     }
-    return { address, busy, changed, chooseSkin, copied, copy, current, currentSeen, dark, error, fields, form, fromHere, full, openOwn, request, result, results, show, skin, skinItems, view, views, visible };
+    return { address, busy, changed, chooseSkin, copied, copy, current, currentSeen, dark, error, fields, fit, form, formBox, fromHere, full, openOwn, request, result, results, show, skin, skinItems, view, views, visible };
   },
   template: `
-<form @submit.prevent="show">
+<form ref="formBox" @submit.prevent="show">
   <div class="half"><wiki-field v-model="form.wiki"/></div>
   <p class="small">SVG files from Commons or from your computer. One is enough. Files from your computer stay in your browser.</p>
   <div class="pair"><file-field v-for="field in fields" :key="field.name" v-model="form[field.name]" :part="field.name" :label="field.label" :help="field.help"/></div>
@@ -90,9 +102,9 @@ export const TestPage = {
     </div>
     <template v-for="item in visible" :key="item.key">
       <h2>{{ item.title }} <a class="small" :href="full(item)" target="_blank" @click="openOwn($event, full(item))">Open full page</a></h2>
-      <div class="frame" :class="{ mobile: item.mobile, rtl: result.wiki.rtl }">
-        <preview v-show="view === 'new'" :key="address(item)" :address="address(item)" :title="item.title"/>
-        <preview v-if="currentSeen" v-show="view === 'current'" :key="'current' + current(item)" :address="current(item)" :title="item.title + ', current'"/>
+      <div class="frame" :class="{ mobile: item.mobile }" :style="fit(item).frame">
+        <preview v-show="view === 'new'" :key="address(item)" :style="fit(item).page" :address="address(item)" :title="item.title"/>
+        <preview v-if="currentSeen" v-show="view === 'current'" :key="'current' + current(item)" :style="fit(item).page" :address="current(item)" :title="item.title + ', current'"/>
       </div>
     </template>
     <template v-if="changed">
