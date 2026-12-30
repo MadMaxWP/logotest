@@ -38,12 +38,13 @@ const Suggest = {
 let wikis;
 async function findWikis(text) {
   try { wikis = wikis || await get('wikis'); } catch (e) { return []; }
-  const wanted = text.toLowerCase();
+  // hiwiki, hi.wikipedia.org or a whole address
+  const wanted = text.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace('.m.', '.');
   // the ones that start with it first
   const first = wikis.filter(wiki => wiki.domain.startsWith(wanted) || wiki.id.startsWith(wanted));
   const exact = first.filter(wiki => wiki.id === wanted || wiki.domain === wanted);
-  const others = wikis.filter(wiki => wiki.domain.includes(wanted) || wiki.name.toLowerCase().includes(wanted));
-  return [...new Set([...exact, ...first, ...others])].slice(0, 8).map(wiki => ({ value: wiki.domain, description: wiki.name }));
+  const others = wikis.filter(wiki => wiki.domain.includes(wanted) || wiki.id.includes(wanted));
+  return [...new Set([...exact, ...first, ...others])].slice(0, 8).map(wiki => ({ value: wiki.domain, description: wiki.id }));
 }
 
 export const WikiField = {
@@ -51,7 +52,7 @@ export const WikiField = {
   emits: ['update:modelValue'],
   components: { Suggest },
   setup: () => ({ findWikis }),
-  template: `<suggest :model-value="modelValue" label="Project" placeholder="hi.wikipedia.org" :find="findWikis" @update:model-value="$emit('update:modelValue', $event)"/>`
+  template: `<suggest :model-value="modelValue" label="Project" placeholder="hi.wikipedia.org or hiwiki" :find="findWikis" @update:model-value="$emit('update:modelValue', $event)"/>`
 };
 
 export const FileField = {
@@ -81,20 +82,37 @@ export const FileField = {
 </suggest>`
 };
 
+// put the files from the computer in here, the server never gets them
+async function withOwn(address) {
+  let text;
+  try { text = await (await fetch(address)).text(); } catch (e) { return 'The tool did not answer. Please try again in a moment.'; }
+  for (const [part, file] of Object.entries(own)) text = text.replaceAll('https://mine.invalid/' + part, file.url);
+  return text;
+}
+
+const hasOwn = address => address.includes('=mine%3A');
+
+// a link can't hold those files, so the page is written into the new tab
+export async function openOwn(event, address) {
+  if (!hasOwn(address)) return;
+  event.preventDefault();
+  const tab = window.open('');
+  if (!tab) return;
+  const frame = tab.document.createElement('iframe');
+  frame.setAttribute('sandbox', '');
+  frame.style.cssText = 'position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #fff;';
+  tab.document.title = 'Preview';
+  tab.document.body.append(frame);
+  frame.srcdoc = await withOwn(address);
+}
+
 export const Preview = {
   props: { address: String, title: String },
-  emits: ['load'],
   setup(props) {
     const page = ref(null);
-    const mine = props.address.includes('=mine%3A');
-    if (mine) {
-      fetch(props.address).then(answer => answer.text()).then(text => {
-        // put the files in here, the server never gets them
-        for (const [part, file] of Object.entries(own)) text = text.replaceAll('https://mine.invalid/' + part, file.url);
-        page.value = text;
-      }, () => { page.value = 'The tool did not answer. Please try again in a moment.'; });
-    }
+    const mine = hasOwn(props.address);
+    if (mine) withOwn(props.address).then(text => { page.value = text; });
     return { mine, page };
   },
-  template: `<iframe v-if="mine" :srcdoc="page || ''" :title="title" sandbox @load="$emit('load', $event)"></iframe><iframe v-else :src="address" :title="title" sandbox loading="lazy" @load="$emit('load', $event)"></iframe>`
+  template: `<iframe v-if="mine" :srcdoc="page || ''" :title="title" sandbox scrolling="no" tabindex="-1"></iframe><iframe v-else :src="address" :title="title" sandbox scrolling="no" tabindex="-1"></iframe>`
 };
