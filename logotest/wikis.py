@@ -15,9 +15,7 @@ def read_matrix(data):
             if site.get("private") or site.get("closed"):
                 continue
             domain = urlsplit(site["url"]).netloc
-            name = site["sitename"] if special else f"{value.get('localname') or value['name']} {site['sitename']}"
-            found[domain] = {"domain": domain, "name": name, "id": site["dbname"],
-                             "rtl": not special and value.get("dir") == "rtl"}
+            found[domain] = {"domain": domain, "id": site["dbname"], "rtl": not special and value.get("dir") == "rtl"}
     return found
 
 
